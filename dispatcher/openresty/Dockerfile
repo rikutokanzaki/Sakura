@@ -1,16 +1,15 @@
 FROM openresty/openresty:1.31.9.1-2-jammy
 
 RUN apt-get update && \
-  apt-get install -y --no-install-recommends git curl build-essential && \
+  apt-get install -y --no-install-recommends git build-essential && \
   cd /tmp && \
-  curl -fsSL https://api.github.com/repos/luarocks/luarocks/releases/latest -o luarocks-release.json && \
-  LUAROCKS_VERSION="$(sed -n 's/.*"tag_name": "v\([^"]*\)".*/\1/p' luarocks-release.json)" && \
-  case "$LUAROCKS_VERSION" in \
-    ''|*[!0-9.]*) echo "Could not determine the latest LuaRocks release" >&2; exit 1 ;; \
+  LUAROCKS_TAG="$(git ls-remote --tags --refs https://github.com/luarocks/luarocks.git 'v[0-9]*' | grep -Eo 'refs/tags/v[0-9]+(\.[0-9]+)+$' | sed 's#refs/tags/##' | sort -V | tail -n 1)" && \
+  case "$LUAROCKS_TAG" in \
+    v[0-9]*) ;; \
+    *) echo "Could not determine the latest stable LuaRocks tag" >&2; exit 1 ;; \
   esac && \
-  curl -fSL "https://luarocks.github.io/luarocks/releases/luarocks-${LUAROCKS_VERSION}.tar.gz" -o "luarocks-${LUAROCKS_VERSION}.tar.gz" && \
-  tar xzf "luarocks-${LUAROCKS_VERSION}.tar.gz" && \
-  cd "luarocks-${LUAROCKS_VERSION}" && \
+  git clone --depth 1 --branch "$LUAROCKS_TAG" https://github.com/luarocks/luarocks.git /tmp/luarocks && \
+  cd /tmp/luarocks && \
   ./configure \
     --prefix=/usr/local/openresty/luajit \
     --with-lua=/usr/local/openresty/luajit \
@@ -22,8 +21,8 @@ RUN apt-get update && \
   cd lua-resty-http && \
   /usr/local/openresty/luajit/bin/luarocks make && \
   cd / && \
-  rm -rf /tmp/lua-resty-http "/tmp/luarocks-${LUAROCKS_VERSION}" "/tmp/luarocks-${LUAROCKS_VERSION}.tar.gz" /tmp/luarocks-release.json && \
-  apt-get remove -y git curl build-essential && \
+  rm -rf /tmp/lua-resty-http /tmp/luarocks && \
+  apt-get remove -y git build-essential && \
   apt-get autoremove -y && \
   rm -rf /var/lib/apt/lists/*
 
