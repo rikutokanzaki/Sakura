@@ -32,7 +32,7 @@ updates:
       default-days: 7
 
   - package-ecosystem: "docker"
-    directory: "/"
+    directory: "/launcher"
     schedule:
       interval: "weekly"
       day: "sunday"
